@@ -11,9 +11,7 @@ class PricingCalculator {
         if (type == PassType.NIGHT) {
             return (int) Math.ceil(baseCost * ageFactor(age) * 0.80);
         }
-        double mondayF = mondayFactor(date, isHoliday);
-        if (age != null && age < 15) mondayF = 1.0;
-        return (int) Math.ceil(baseCost * ageFactor(age) * mondayF);
+        return (int) Math.ceil(baseCost * ageFactor(age) * mondayFactor(date, isHoliday));
     }
 
     static double ageFactor(Integer age) {
