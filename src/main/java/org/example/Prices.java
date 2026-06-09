@@ -47,7 +47,7 @@ public class Prices {
         get("/prices", (req, res) -> {
             final Integer age = req.queryParams("age") != null ? Integer.valueOf(req.queryParams("age")) : null;
 
-            int baseCost = fetchBaseCost(connection, req.queryParams("type"));
+            int baseCost = repository.findBaseCost(req.queryParams("type"));
 
                     double mondayF = 1.0;
                     boolean isHoliday = isHoliday(req.queryParams("date"), repository.getHolidays());
@@ -89,17 +89,6 @@ public class Prices {
             }
         }
         return false;
-    }
-
-    private static int fetchBaseCost(Connection connection, String type) throws SQLException {
-        try (PreparedStatement stmt = connection.prepareStatement(
-                "SELECT cost FROM base_price WHERE type = ?")) {
-            stmt.setString(1, type);
-            try (ResultSet rs = stmt.executeQuery()) {
-                rs.next();
-                return rs.getInt("cost");
-            }
-        }
     }
 
 }

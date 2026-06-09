@@ -16,6 +16,17 @@ class LiftPassRepository {
         this.connection = connection;
     }
 
+    int findBaseCost(String type) throws SQLException {
+        try (PreparedStatement stmt = connection.prepareStatement(
+                "SELECT cost FROM base_price WHERE type = ?")) {
+            stmt.setString(1, type);
+            try (ResultSet rs = stmt.executeQuery()) {
+                rs.next();
+                return rs.getInt("cost");
+            }
+        }
+    }
+
     List<Date> getHolidays() throws SQLException {
         List<Date> holidays = new ArrayList<>();
         try (PreparedStatement stmt = connection.prepareStatement("SELECT * FROM holidays");
