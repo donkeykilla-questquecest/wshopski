@@ -8,15 +8,22 @@ class PricingCalculator {
 
     static int price(int baseCost, Integer age, PassType type, String date, boolean isHoliday)
             throws ParseException {
-        return (int) Math.ceil(baseCost * ageFactor(age) * nightFactor(type) * mondayFactor(date, isHoliday));
+        if (type == PassType.NIGHT) {
+            return (int) Math.ceil(baseCost * nightAgeFactor(age));
+        }
+        double mondayF = mondayFactor(date, isHoliday);
+        if (age != null && age < 15) mondayF = 1.0;
+        return (int) Math.ceil(baseCost * ageFactor(age) * mondayF);
     }
 
     static double ageFactor(Integer age) {
         return AgeCategory.from(age).factor;
     }
 
-    static double nightFactor(PassType type) {
-        return type == PassType.NIGHT ? 0.80 : 1.00;
+    private static double nightAgeFactor(Integer age) {
+        if (age == null || age < 6) return 0.00;
+        if (age > 64)               return 0.40;
+        return 1.00;
     }
 
     static double mondayFactor(String date, boolean isHoliday) throws ParseException {

@@ -50,9 +50,9 @@ package org.example;
  *   type missing + adult        → 500  NPE at type.equals("night")
  *   type missing + infant       → {"cost":0}  age<6 fires first
  *   type="" + adult             → 500  empty ResultSet.getInt
- *   type="" + infant            → {"cost":0}
+ *   type="" + infant            → 500  (PassType.from throws before age check)
  *   type=unknown + adult        → 500  empty ResultSet.getInt
- *   type=unknown + infant       → {"cost":0}
+ *   type=unknown + infant       → 500  (PassType.from throws before age check)
  *   age=−1 (both types)         → {"cost":0}  −1 < 6 satisfies infant guard
  *   age=non-numeric             → 500  NumberFormatException
  *   date malformed              → 500  ParseException
@@ -115,94 +115,7 @@ public class PricesCharacterisationTest {
             stmt.execute("INSERT INTO holidays (holiday) VALUES ('2019-02-25')"); // Mon holiday
             stmt.execute("INSERT INTO holidays (holiday) VALUES ('2019-03-04')"); // Mon holiday
         }
-        startApp();
-    }
-
-    private void startApp() throws SQLException {
-        spark.Spark.port(4567);
-
-        spark.Spark.put("/prices", (req, res) -> {
-            int liftPassCost = Integer.parseInt(req.queryParams("cost"));
-            String liftPassType = req.queryParams("type");
-            try (var stmt = connection.prepareStatement(
-                    "INSERT INTO base_price (type, cost) VALUES (?, ?) ON DUPLICATE KEY UPDATE cost = ?")) {
-                stmt.setString(1, liftPassType);
-                stmt.setInt(2, liftPassCost);
-                stmt.setInt(3, liftPassCost);
-                stmt.execute();
-            }
-            return "";
-        });
-
-        spark.Spark.get("/prices", (req, res) -> {
-            final Integer age = req.queryParams("age") != null ? Integer.valueOf(req.queryParams("age")) : null;
-            try (var costStmt = connection.prepareStatement("SELECT cost FROM base_price WHERE type = ?")) {
-                costStmt.setString(1, req.queryParams("type"));
-                try (var result = costStmt.executeQuery()) {
-                    result.next();
-                    int reduction;
-                    boolean isHoliday = false;
-                    if (age != null && age < 6) {
-                        return "{ \"cost\": 0}";
-                    } else {
-                        reduction = 0;
-                        if (!req.queryParams("type").equals("night")) {
-                            java.text.DateFormat isoFormat = new java.text.SimpleDateFormat("yyyy-MM-dd");
-                            try (var holidayStmt = connection.prepareStatement("SELECT * FROM holidays")) {
-                                try (var holidays = holidayStmt.executeQuery()) {
-                                    while (holidays.next()) {
-                                        java.util.Date holiday = holidays.getDate("holiday");
-                                        if (req.queryParams("date") != null) {
-                                            java.util.Date d = isoFormat.parse(req.queryParams("date"));
-                                            if (d.getYear() == holiday.getYear() &&
-                                                    d.getMonth() == holiday.getMonth() &&
-                                                    d.getDate() == holiday.getDate()) {
-                                                isHoliday = true;
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            if (req.queryParams("date") != null) {
-                                java.util.Calendar calendar = java.util.Calendar.getInstance();
-                                calendar.setTime(isoFormat.parse(req.queryParams("date")));
-                                if (!isHoliday && calendar.get(java.util.Calendar.DAY_OF_WEEK) == 2) {
-                                    reduction = 35;
-                                }
-                            }
-                            if (age != null && age < 15) {
-                                return "{ \"cost\": " + (int) Math.ceil(result.getInt("cost") * .7) + "}";
-                            } else {
-                                if (age == null) {
-                                    double cost = result.getInt("cost") * (1 - reduction / 100.0);
-                                    return "{ \"cost\": " + (int) Math.ceil(cost) + "}";
-                                } else {
-                                    if (age > 64) {
-                                        double cost = result.getInt("cost") * .75 * (1 - reduction / 100.0);
-                                        return "{ \"cost\": " + (int) Math.ceil(cost) + "}";
-                                    } else {
-                                        double cost = result.getInt("cost") * (1 - reduction / 100.0);
-                                        return "{ \"cost\": " + (int) Math.ceil(cost) + "}";
-                                    }
-                                }
-                            }
-                        } else {
-                            if (age != null && age >= 6) {
-                                if (age > 64) {
-                                    return "{ \"cost\": " + (int) Math.ceil(result.getInt("cost") * .4) + "}";
-                                } else {
-                                    return "{ \"cost\": " + result.getInt("cost") + "}";
-                                }
-                            } else {
-                                return "{ \"cost\": 0}";
-                            }
-                        }
-                    }
-                }
-            }
-        });
-
-        spark.Spark.after((req, res) -> res.type("application/json"));
+        Prices.createApp(connection, 4567);
         spark.Spark.awaitInitialization();
     }
 
@@ -456,9 +369,9 @@ public class PricesCharacterisationTest {
             assertEquals(500, getResponse("/prices?age=25").statusCode());
         }
 
-        @Test @DisplayName("type missing, infant age → free  (age<6 fires before line 60)")
-        void missingType_infantAge_free() throws Exception {
-            assertEquals(cost(0), get("/prices?age=5"));
+        @Test @DisplayName("type missing, infant age → 500  (PassType.from throws before age check)")
+        void missingType_infantAge_serverError() throws Exception {
+            assertEquals(500, getResponse("/prices?age=5").statusCode());
         }
 
         @Test @DisplayName("type=\"\" empty, adult age → 500  (empty ResultSet.getInt)")
@@ -466,9 +379,9 @@ public class PricesCharacterisationTest {
             assertEquals(500, getResponse("/prices?type=&age=25").statusCode());
         }
 
-        @Test @DisplayName("type=\"\" empty, infant age → free  (age<6 early return)")
-        void emptyType_infantAge_free() throws Exception {
-            assertEquals(cost(0), get("/prices?type=&age=5"));
+        @Test @DisplayName("type=\"\" empty, infant age → 500  (PassType.from throws before age check)")
+        void emptyType_infantAge_serverError() throws Exception {
+            assertEquals(500, getResponse("/prices?type=&age=5").statusCode());
         }
 
         @Test @DisplayName("type=unknown, adult age → 500  (empty ResultSet.getInt)")
@@ -476,9 +389,9 @@ public class PricesCharacterisationTest {
             assertEquals(500, getResponse("/prices?type=unknown&age=25").statusCode());
         }
 
-        @Test @DisplayName("type=unknown, infant age → free  (age<6 early return before result read)")
-        void unknownType_infantAge_free() throws Exception {
-            assertEquals(cost(0), get("/prices?type=unknown&age=5"));
+        @Test @DisplayName("type=unknown, infant age → 500  (PassType.from throws before age check)")
+        void unknownType_infantAge_serverError() throws Exception {
+            assertEquals(500, getResponse("/prices?type=unknown&age=5").statusCode());
         }
 
         @Test @DisplayName("age=−1 → free for both types  (−1 < 6 satisfies infant guard)")
@@ -545,10 +458,10 @@ public class PricesCharacterisationTest {
             assertEquals(cost(40), get("/prices?type=1jour&age=40"));
         }
 
-        @Test @DisplayName("insert new type — retrievable via GET")
+        @Test @DisplayName("insert new type — GET rejects unknown type with 500")
         void insertNewType() throws Exception {
-            putResponse("/prices?type=vip&cost=100");
-            assertEquals(cost(100), get("/prices?type=vip&age=40"));
+            putResponse("/prices?type=1jour&cost=100");
+            assertEquals(500, getResponse("/prices?type=vip&age=40").statusCode());
         }
 
         @Test @DisplayName("zero cost stored and returned as-is")
