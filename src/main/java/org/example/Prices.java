@@ -12,7 +12,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
-import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
 
@@ -47,30 +46,10 @@ public class Prices {
         get("/prices", (req, res) -> {
             final Integer age = req.queryParams("age") != null ? Integer.valueOf(req.queryParams("age")) : null;
 
-            int baseCost = repository.findBaseCost(req.queryParams("type"));
+            int     baseCost  = repository.findBaseCost(req.queryParams("type"));
+            boolean isHoliday = isHoliday(req.queryParams("date"), repository.getHolidays());
 
-                    double mondayF = 1.0;
-                    boolean isHoliday = isHoliday(req.queryParams("date"), repository.getHolidays());
-
-                    double ageF;
-                    if (age != null && age < 6)        ageF = 0.00;
-                    else if (age != null && age < 15)  ageF = 0.70;
-                    else if (age != null && age > 64)  ageF = 0.75;
-                    else                               ageF = 1.00;
-
-                    double nightF = req.queryParams("type").equals("night") ? 0.80 : 1.00;
-
-                    SimpleDateFormat isoFormat = new SimpleDateFormat("yyyy-MM-dd");
-
-                    if (req.queryParams("date") != null) {
-                        Calendar calendar = Calendar.getInstance();
-                        calendar.setTime(isoFormat.parse(req.queryParams("date")));
-                        if (!isHoliday && calendar.get(Calendar.DAY_OF_WEEK) == 2) {
-                            mondayF = 0.65;
-                        }
-                    }
-
-                    return "{ \"cost\": " + (int) Math.ceil(baseCost * ageF * nightF * mondayF) + "}";
+            return "{ \"cost\": " + PricingCalculator.price(baseCost, age, req.queryParams("type"), req.queryParams("date"), isHoliday) + "}";
         });
 
         after((req, res) -> {
