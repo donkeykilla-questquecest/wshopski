@@ -26,7 +26,7 @@ package org.example;
  *   non-Mon holiday  : 2019-02-13(Wed)
  *   null             : (no date param)
  *
- * NIGHT PASS date scenarios (10 incl. null) — all must yield identical cost to no-date
+ * NIGHT PASS date scenarios (10 incl. null) — mondayF applies same as day pass
  *   Mon non-holiday  : 2019-02-11  2019-04-01
  *   Mon holiday      : 2019-02-18  2019-02-25
  *   non-Mon non-hol  : 2019-02-12  2019-02-16  2019-03-06  2019-03-07
@@ -194,18 +194,18 @@ public class PricesCharacterisationTest {
 
     /**
      * Night-pass (night, base=19) expected cost.
-     * cost = ceil(19 × ageFactor × 0.80)
-     * age null / 15–64          → ceil(19 × 1.00 × 0.80) = 16
-     * age < 6  (incl negatives) → ceil(19 × 0.00 × 0.80) =  0
-     * age 6–14                  → ceil(19 × 0.70 × 0.80) = 11
-     * age >64                   → ceil(19 × 0.75 × 0.80) = 12
-     * date                      → always ignored
+     * cost = ceil(19 × ageFactor × 0.80 × mondayF)
+     * mondayF = 0.65 on non-holiday Monday, else 1.0
+     * age null / 15–64 no-monday → 16,  monday → 10
+     * age 6–14         no-monday → 11,  monday →  7
+     * age >64          no-monday → 12,  monday →  8
+     * age < 6          → 0 (regardless of date)
      */
-    private static int expectedNightPassCost(Integer age) {
+    private static int expectedNightPassCost(Integer age, String date) {
         if (age != null && age < 6) return 0;
-        if (age == null || (age >= 15 && age <= 64)) return (int) Math.ceil(19 * 1.00 * 0.80); // 16
-        if (age < 15) return (int) Math.ceil(19 * 0.70 * 0.80); // 11
-        return (int) Math.ceil(19 * 0.75 * 0.80); // 12
+        double ageFactor  = (age == null || (age >= 15 && age <= 64)) ? 1.00 : age < 15 ? 0.70 : 0.75;
+        double mondayF    = (date != null && !HOLIDAYS.contains(date) && isMonday(date)) ? 0.65 : 1.0;
+        return (int) Math.ceil(19 * ageFactor * 0.80 * mondayF);
     }
 
     // ------------------------------------------------------------------
@@ -267,9 +267,9 @@ public class PricesCharacterisationTest {
     static Stream<Arguments> nightPassPermutations() {
         List<Arguments> rows = new ArrayList<>();
         for (Integer age : allAges()) {
-            rows.add(Arguments.of(age, null, expectedNightPassCost(age)));
+            rows.add(Arguments.of(age, null, expectedNightPassCost(age, null)));
             for (String date : NIGHT_PASS_DATES) {
-                rows.add(Arguments.of(age, date, expectedNightPassCost(age)));
+                rows.add(Arguments.of(age, date, expectedNightPassCost(age, date)));
             }
         }
         return rows.stream();
