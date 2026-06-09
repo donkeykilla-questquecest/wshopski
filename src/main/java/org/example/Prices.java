@@ -28,13 +28,12 @@ public class Prices {
         port(port);
 
         put("/prices", (req, res) -> {
-            int liftPassCost = Integer.parseInt(req.queryParams("cost"));
-            String liftPassType = req.queryParams("type");
+            int      liftPassCost = Integer.parseInt(req.queryParams("cost"));
+            PassType liftPassType = PassType.from(req.queryParams("type"));
 
-            try (PreparedStatement stmt = connection.prepareStatement( //
-                    "INSERT INTO base_price (type, cost) VALUES (?, ?) " + //
-                            "ON DUPLICATE KEY UPDATE cost = ?")) {
-                stmt.setString(1, liftPassType);
+            try (PreparedStatement stmt = connection.prepareStatement(
+                    "INSERT INTO base_price (type, cost) VALUES (?, ?) ON DUPLICATE KEY UPDATE cost = ?")) {
+                stmt.setString(1, liftPassType.value);
                 stmt.setInt(2, liftPassCost);
                 stmt.setInt(3, liftPassCost);
                 stmt.execute();
@@ -46,10 +45,11 @@ public class Prices {
         get("/prices", (req, res) -> {
             final Integer age = req.queryParams("age") != null ? Integer.valueOf(req.queryParams("age")) : null;
 
-            int     baseCost  = repository.findBaseCost(req.queryParams("type"));
-            boolean isHoliday = isHoliday(req.queryParams("date"), repository.getHolidays());
+            PassType type      = PassType.from(req.queryParams("type"));
+            int      baseCost  = repository.findBaseCost(type.value);
+            boolean  isHoliday = isHoliday(req.queryParams("date"), repository.getHolidays());
 
-            return "{ \"cost\": " + PricingCalculator.price(baseCost, age, req.queryParams("type"), req.queryParams("date"), isHoliday) + "}";
+            return "{ \"cost\": " + PricingCalculator.price(baseCost, age, type, req.queryParams("date"), isHoliday) + "}";
         });
 
         after((req, res) -> {

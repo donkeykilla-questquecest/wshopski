@@ -6,7 +6,7 @@ import java.util.Calendar;
 
 class PricingCalculator {
 
-    static int price(int baseCost, Integer age, String type, String date, boolean isHoliday)
+    static int price(int baseCost, Integer age, PassType type, String date, boolean isHoliday)
             throws ParseException {
         return (int) Math.ceil(baseCost * ageFactor(age) * nightFactor(type) * mondayFactor(date, isHoliday));
     }
@@ -19,8 +19,8 @@ class PricingCalculator {
         return 1.00;
     }
 
-    static double nightFactor(String type) {
-        return "night".equals(type) ? 0.80 : 1.00;
+    static double nightFactor(PassType type) {
+        return type == PassType.NIGHT ? 0.80 : 1.00;
     }
 
     static double mondayFactor(String date, boolean isHoliday) throws ParseException {
