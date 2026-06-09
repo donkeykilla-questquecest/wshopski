@@ -97,15 +97,12 @@ public class Prices {
                             if (age != null && age < 15) mondayF = 1.0; // child: no Monday reduction (current behaviour)
                             return "{ \"cost\": " + (int) Math.ceil(baseCost * ageF * mondayF) + "}";
                         } else {
-                            if (age != null && age >= 6) {
-                                if (age > 64) {
-                                    return "{ \"cost\": " + (int) Math.ceil(baseCost * .4) + "}";
-                                } else {
-                                    return "{ \"cost\": " + baseCost + "}";
-                                }
-                            } else {
-                                return "{ \"cost\": 0}";
-                            }
+                            double nightAgeF;
+                            if (age == null || age < 6)  nightAgeF = 0.00;
+                            else if (age > 64)            nightAgeF = 0.40;
+                            else                          nightAgeF = 1.00;
+
+                            return "{ \"cost\": " + (int) Math.ceil(baseCost * nightAgeF) + "}";
                         }
                     }
                 }
