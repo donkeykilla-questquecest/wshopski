@@ -36,7 +36,7 @@ package org.example;
  * Expected-value rules (independent re-implementation)
  *   age < 6 (incl. negatives) → 0  (both types, fires before type branch)
  *   DAY (1jour, base 35)
- *     child  6–14  : ceil(35 × 0.70)         = 25   Monday reduction skipped
+ *     child  6–14  : ceil(35 × 0.70 × (1−r))        r=0.35 on Mon-non-hol, else 0
  *     adult  15–64 : ceil(35 × 1.00 × (1−r))        r=0.35 on Mon-non-hol, else 0
  *     null age     : same as adult
  *     senior >64   : ceil(35 × 0.75 × (1−r))
@@ -179,14 +179,15 @@ public class PricesCharacterisationTest {
      * age null  → adult rate, reduction applies
      * age < 6   → 0  (short-circuit; date irrelevant)
      * age 6–14  → ceil(35×0.70); Monday reduction NOT applied to children
-     * age 15–64 → ceil(35×(1−r))
-     * age >64   → ceil(35×0.75×(1−r))
+     * age <6    → 0
+     * age 6–14  → ceil(35 × 0.70 × (1−r))
+     * age 15–64 → ceil(35 × 1.00 × (1−r))
+     * age >64   → ceil(35 × 0.75 × (1−r))
      * r = 0.35 only when date is a non-holiday Monday, else 0
      */
     private static int expectedDayPassCost(Integer age, String date) {
         if (age != null && age < 6) return 0;
-        if (age != null && age < 15) return (int) Math.ceil(35 * 0.7);   // 25, no Monday reduction
-        double ageFactor = (age != null && age > 64) ? 0.75 : 1.0;
+        double ageFactor = (age != null && age < 15) ? 0.70 : (age != null && age > 64) ? 0.75 : 1.0;
         double r = (date != null && !HOLIDAYS.contains(date) && isMonday(date)) ? 0.35 : 0.0;
         return (int) Math.ceil(35 * ageFactor * (1 - r));
     }
@@ -316,9 +317,9 @@ public class PricesCharacterisationTest {
             assertEquals(cost(27), get(pricesUrl("1jour", 65, null)));
         }
 
-        @Test @DisplayName("1jour Monday: 14(child,25 no-reduction) → 15(adult,23 with-reduction)")
+        @Test @DisplayName("1jour Monday: 14(child,16) → 15(adult,23)")
         void dayPass_childVsAdult_monday() throws Exception {
-            assertEquals(cost(25), get(pricesUrl("1jour", 14, "2019-02-11")));
+            assertEquals(cost(16), get(pricesUrl("1jour", 14, "2019-02-11")));
             assertEquals(cost(23), get(pricesUrl("1jour", 15, "2019-02-11")));
         }
 
