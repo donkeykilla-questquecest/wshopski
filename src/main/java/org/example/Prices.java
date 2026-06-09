@@ -53,14 +53,12 @@ public class Prices {
                     result.next();
                     int baseCost = result.getInt("cost");
 
-                    int reduction;
+                    double mondayF = 1.0;
                     boolean isHoliday = false;
 
                     if (age != null && age < 6) {
                         return "{ \"cost\": 0}";
                     } else {
-                        reduction = 0;
-
                         if (!req.queryParams("type").equals("night")) {
                             DateFormat isoFormat = new SimpleDateFormat("yyyy-MM-dd");
 
@@ -87,7 +85,7 @@ public class Prices {
                                 Calendar calendar = Calendar.getInstance();
                                 calendar.setTime(isoFormat.parse(req.queryParams("date")));
                                 if (!isHoliday && calendar.get(Calendar.DAY_OF_WEEK) == 2) {
-                                    reduction = 35;
+                                    mondayF = 0.65;
                                 }
                             }
 
@@ -96,14 +94,14 @@ public class Prices {
                                 return "{ \"cost\": " + (int) Math.ceil(baseCost * .7) + "}";
                             } else {
                                 if (age == null) {
-                                    double cost = baseCost * (1 - reduction / 100.0);
+                                    double cost = baseCost * mondayF;
                                     return "{ \"cost\": " + (int) Math.ceil(cost) + "}";
                                 } else {
                                     if (age > 64) {
-                                        double cost = baseCost * .75 * (1 - reduction / 100.0);
+                                        double cost = baseCost * .75 * mondayF;
                                         return "{ \"cost\": " + (int) Math.ceil(cost) + "}";
                                     } else {
-                                        double cost = baseCost * (1 - reduction / 100.0);
+                                        double cost = baseCost * mondayF;
                                         return "{ \"cost\": " + (int) Math.ceil(cost) + "}";
                                     }
                                 }
