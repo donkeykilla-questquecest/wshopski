@@ -18,10 +18,13 @@ import java.util.Date;
 public class Prices {
 
     public static Connection createApp() throws SQLException {
+        Connection connection = DriverManager.getConnection("jdbc:mysql://localhost:3306/lift_pass", "root", "mysql");
+        createApp(connection, 4567);
+        return connection;
+    }
 
-        final Connection connection = DriverManager.getConnection("jdbc:mysql://localhost:3306/lift_pass", "root", "mysql");
-
-        port(4567);
+    public static void createApp(Connection connection, int port) throws SQLException {
+        port(port);
 
         put("/prices", (req, res) -> {
             int liftPassCost = Integer.parseInt(req.queryParams("cost"));
@@ -123,8 +126,6 @@ public class Prices {
         after((req, res) -> {
             res.type("application/json");
         });
-
-        return connection;
     }
 
 }
