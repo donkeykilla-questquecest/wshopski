@@ -9,7 +9,7 @@ class PricingCalculator {
     static int price(int baseCost, Integer age, PassType type, String date, boolean isHoliday)
             throws ParseException {
         if (type == PassType.NIGHT) {
-            return (int) Math.ceil(baseCost * ageFactor(age) * 0.80);
+            return (int) Math.ceil(baseCost * ageFactor(age) * 0.80 * mondayFactor(date, isHoliday));
         }
         return (int) Math.ceil(baseCost * ageFactor(age) * mondayFactor(date, isHoliday));
     }
