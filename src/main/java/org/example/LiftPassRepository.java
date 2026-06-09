@@ -16,6 +16,16 @@ class LiftPassRepository {
         this.connection = connection;
     }
 
+    void saveBaseCost(PassType type, int cost) throws SQLException {
+        try (PreparedStatement stmt = connection.prepareStatement(
+                "INSERT INTO base_price (type, cost) VALUES (?, ?) ON DUPLICATE KEY UPDATE cost = ?")) {
+            stmt.setString(1, type.value);
+            stmt.setInt(2, cost);
+            stmt.setInt(3, cost);
+            stmt.execute();
+        }
+    }
+
     int findBaseCost(String type) throws SQLException {
         try (PreparedStatement stmt = connection.prepareStatement(
                 "SELECT cost FROM base_price WHERE type = ?")) {

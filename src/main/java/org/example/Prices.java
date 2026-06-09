@@ -7,8 +7,6 @@ import static spark.Spark.put;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
@@ -28,17 +26,7 @@ public class Prices {
         port(port);
 
         put("/prices", (req, res) -> {
-            int      liftPassCost = Integer.parseInt(req.queryParams("cost"));
-            PassType liftPassType = PassType.from(req.queryParams("type"));
-
-            try (PreparedStatement stmt = connection.prepareStatement(
-                    "INSERT INTO base_price (type, cost) VALUES (?, ?) ON DUPLICATE KEY UPDATE cost = ?")) {
-                stmt.setString(1, liftPassType.value);
-                stmt.setInt(2, liftPassCost);
-                stmt.setInt(3, liftPassCost);
-                stmt.execute();
-            }
-
+            repository.saveBaseCost(PassType.from(req.queryParams("type")), Integer.parseInt(req.queryParams("cost")));
             return "";
         });
 
