@@ -40,10 +40,11 @@ package org.example;
  *     adult  15–64 : ceil(35 × 1.00 × (1−r))        r=0.35 on Mon-non-hol, else 0
  *     null age     : same as adult
  *     senior >64   : ceil(35 × 0.75 × (1−r))
- *   NIGHT (night, base 19)
- *     null age     → 0  (null fails age>=6 check)
- *     6–64         → 19
- *     >64          → ceil(19 × 0.40) = 8
+ *   NIGHT (night, base 19) cost = ceil(19 × ageFactor × 0.80)
+ *     null / 15–64 → 16
+ *     6–14         → 11
+ *     >64          → 12
+ *     <6           → 0
  *     date         → ignored entirely
  *
  * NEGATIVE PATHS
@@ -192,17 +193,18 @@ public class PricesCharacterisationTest {
 
     /**
      * Night-pass (night, base=19) expected cost.
-     * age < 6 (incl. negatives) → 0  (short-circuit before type branch)
-     * age null                  → 0  (null fails age>=6 check in night branch)
-     * age 6–64                  → 19 (no child discount for night)
-     * age >64                   → ceil(19×0.40) = 8
+     * cost = ceil(19 × ageFactor × 0.80)
+     * age null / 15–64          → ceil(19 × 1.00 × 0.80) = 16
+     * age < 6  (incl negatives) → ceil(19 × 0.00 × 0.80) =  0
+     * age 6–14                  → ceil(19 × 0.70 × 0.80) = 11
+     * age >64                   → ceil(19 × 0.75 × 0.80) = 12
      * date                      → always ignored
      */
     private static int expectedNightPassCost(Integer age) {
         if (age != null && age < 6) return 0;
-        if (age == null) return 0;
-        if (age > 64) return (int) Math.ceil(19 * 0.4);   // 8
-        return 19;
+        if (age == null || (age >= 15 && age <= 64)) return (int) Math.ceil(19 * 1.00 * 0.80); // 16
+        if (age < 15) return (int) Math.ceil(19 * 0.70 * 0.80); // 11
+        return (int) Math.ceil(19 * 0.75 * 0.80); // 12
     }
 
     // ------------------------------------------------------------------
@@ -326,27 +328,28 @@ public class PricesCharacterisationTest {
             assertEquals(cost(18), get(pricesUrl("1jour", 65, "2019-02-11")));
         }
 
-        @Test @DisplayName("night  5(infant,0) → 6(regular,19)")
-        void nightPass_infantToRegular() throws Exception {
+        @Test @DisplayName("night  5(infant,0) → 6(child,11)")
+        void nightPass_infantToChild() throws Exception {
             assertEquals(cost(0),  get(pricesUrl("night", 5,  null)));
-            assertEquals(cost(19), get(pricesUrl("night", 6,  null)));
+            assertEquals(cost(11), get(pricesUrl("night", 6,  null)));
         }
 
-        @Test @DisplayName("night 14(regular,19) — no child discount for night")
-        void nightPass_childAgeStillFullPrice() throws Exception {
-            assertEquals(cost(19), get(pricesUrl("night", 14, null)));
+        @Test @DisplayName("night 14(child,11) → 15(adult,16)")
+        void nightPass_childToAdult() throws Exception {
+            assertEquals(cost(11), get(pricesUrl("night", 14, null)));
+            assertEquals(cost(16), get(pricesUrl("night", 15, null)));
         }
 
-        @Test @DisplayName("night 64(regular,19) → 65(senior,8)")
-        void nightPass_regularToSenior() throws Exception {
-            assertEquals(cost(19), get(pricesUrl("night", 64, null)));
-            assertEquals(cost(8),  get(pricesUrl("night", 65, null)));
+        @Test @DisplayName("night 64(adult,16) → 65(senior,12)")
+        void nightPass_adultToSenior() throws Exception {
+            assertEquals(cost(16), get(pricesUrl("night", 64, null)));
+            assertEquals(cost(12), get(pricesUrl("night", 65, null)));
         }
 
-        @Test @DisplayName("night null-age → 0  (null fails age>=6, distinct from age=6)")
+        @Test @DisplayName("night null-age → adult price 16  (null = adult factor)")
         void nightPass_nullAgeVsAge6() throws Exception {
-            assertEquals(cost(0),  get("/prices?type=night"));
-            assertEquals(cost(19), get("/prices?type=night&age=6"));
+            assertEquals(cost(16), get("/prices?type=night"));
+            assertEquals(cost(11), get("/prices?type=night&age=6"));
         }
 
         @Test @DisplayName("1jour null-age → adult price  (distinct from age=6 child price)")
@@ -432,9 +435,9 @@ public class PricesCharacterisationTest {
             assertEquals(cost(35), get("/prices?type=1jour"));
         }
 
-        @Test @DisplayName("only type param, night → 0  (null age fails age>=6)")
-        void onlyType_nightPass_free() throws Exception {
-            assertEquals(cost(0), get("/prices?type=night"));
+        @Test @DisplayName("only type param, night → adult price 16  (null age = adult factor)")
+        void onlyType_nightPass_adultPrice() throws Exception {
+            assertEquals(cost(16), get("/prices?type=night"));
         }
     }
 
