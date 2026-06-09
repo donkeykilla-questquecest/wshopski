@@ -45,13 +45,7 @@ public class Prices {
         get("/prices", (req, res) -> {
             final Integer age = req.queryParams("age") != null ? Integer.valueOf(req.queryParams("age")) : null;
 
-            try (PreparedStatement costStmt = connection.prepareStatement( //
-                    "SELECT cost FROM base_price " + //
-                            "WHERE type = ?")) {
-                costStmt.setString(1, req.queryParams("type"));
-                try (ResultSet result = costStmt.executeQuery()) {
-                    result.next();
-                    int baseCost = result.getInt("cost");
+            int baseCost = fetchBaseCost(connection, req.queryParams("type"));
 
                     double mondayF = 1.0;
                     boolean isHoliday = false;
@@ -92,13 +86,22 @@ public class Prices {
                     }
 
                     return "{ \"cost\": " + (int) Math.ceil(baseCost * ageF * nightF * mondayF) + "}";
-                }
-            }
         });
 
         after((req, res) -> {
             res.type("application/json");
         });
+    }
+
+    private static int fetchBaseCost(Connection connection, String type) throws SQLException {
+        try (PreparedStatement stmt = connection.prepareStatement(
+                "SELECT cost FROM base_price WHERE type = ?")) {
+            stmt.setString(1, type);
+            try (ResultSet rs = stmt.executeQuery()) {
+                rs.next();
+                return rs.getInt("cost");
+            }
+        }
     }
 
 }
