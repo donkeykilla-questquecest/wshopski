@@ -56,55 +56,42 @@ public class Prices {
                     double mondayF = 1.0;
                     boolean isHoliday = false;
 
-                    if (age != null && age < 6) {
-                        return "{ \"cost\": 0}";
-                    } else {
-                        if (!req.queryParams("type").equals("night")) {
-                            DateFormat isoFormat = new SimpleDateFormat("yyyy-MM-dd");
+                    double ageF;
+                    if (age != null && age < 6)        ageF = 0.00;
+                    else if (age != null && age < 15)  ageF = 0.70;
+                    else if (age != null && age > 64)  ageF = 0.75;
+                    else                               ageF = 1.00;
 
-                            try (PreparedStatement holidayStmt = connection.prepareStatement( //
-                                    "SELECT * FROM holidays")) {
-                                try (ResultSet holidays = holidayStmt.executeQuery()) {
+                    double nightF = req.queryParams("type").equals("night") ? 0.80 : 1.00;
 
-                                    while (holidays.next()) {
-                                        Date holiday = holidays.getDate("holiday");
-                                        if (req.queryParams("date") != null) {
-                                            Date d = isoFormat.parse(req.queryParams("date"));
-                                            if (d.getYear() == holiday.getYear() && //
-                                                    d.getMonth() == holiday.getMonth() && //
-                                                    d.getDate() == holiday.getDate()) {
-                                                isHoliday = true;
-                                            }
-                                        }
+                    DateFormat isoFormat = new SimpleDateFormat("yyyy-MM-dd");
+
+                    try (PreparedStatement holidayStmt = connection.prepareStatement(
+                            "SELECT * FROM holidays")) {
+                        try (ResultSet holidays = holidayStmt.executeQuery()) {
+                            while (holidays.next()) {
+                                Date holiday = holidays.getDate("holiday");
+                                if (req.queryParams("date") != null) {
+                                    Date d = isoFormat.parse(req.queryParams("date"));
+                                    if (d.getYear() == holiday.getYear() &&
+                                            d.getMonth() == holiday.getMonth() &&
+                                            d.getDate() == holiday.getDate()) {
+                                        isHoliday = true;
                                     }
-
                                 }
                             }
-
-                            if (req.queryParams("date") != null) {
-                                Calendar calendar = Calendar.getInstance();
-                                calendar.setTime(isoFormat.parse(req.queryParams("date")));
-                                if (!isHoliday && calendar.get(Calendar.DAY_OF_WEEK) == 2) {
-                                    mondayF = 0.65;
-                                }
-                            }
-
-                            double ageF;
-                            if (age != null && age < 15) ageF = 0.70;
-                            else if (age != null && age > 64) ageF = 0.75;
-                            else ageF = 1.00;
-
-                            if (age != null && age < 15) mondayF = 1.0; // child: no Monday reduction (current behaviour)
-                            return "{ \"cost\": " + (int) Math.ceil(baseCost * ageF * mondayF) + "}";
-                        } else {
-                            double nightAgeF;
-                            if (age == null || age < 6)  nightAgeF = 0.00;
-                            else if (age > 64)            nightAgeF = 0.40;
-                            else                          nightAgeF = 1.00;
-
-                            return "{ \"cost\": " + (int) Math.ceil(baseCost * nightAgeF) + "}";
                         }
                     }
+
+                    if (req.queryParams("date") != null) {
+                        Calendar calendar = Calendar.getInstance();
+                        calendar.setTime(isoFormat.parse(req.queryParams("date")));
+                        if (!isHoliday && calendar.get(Calendar.DAY_OF_WEEK) == 2) {
+                            mondayF = 0.65;
+                        }
+                    }
+
+                    return "{ \"cost\": " + (int) Math.ceil(baseCost * ageF * nightF * mondayF) + "}";
                 }
             }
         });
