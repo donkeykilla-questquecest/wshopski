@@ -10,10 +10,11 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.text.DateFormat;
+import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.List;
 
 public class Prices {
 
@@ -49,7 +50,7 @@ public class Prices {
             int baseCost = fetchBaseCost(connection, req.queryParams("type"));
 
                     double mondayF = 1.0;
-                    boolean isHoliday = false;
+                    boolean isHoliday = isHoliday(req.queryParams("date"), repository.getHolidays());
 
                     double ageF;
                     if (age != null && age < 6)        ageF = 0.00;
@@ -59,18 +60,7 @@ public class Prices {
 
                     double nightF = req.queryParams("type").equals("night") ? 0.80 : 1.00;
 
-                    DateFormat isoFormat = new SimpleDateFormat("yyyy-MM-dd");
-
-                    for (Date holiday : repository.getHolidays()) {
-                        if (req.queryParams("date") != null) {
-                            Date d = isoFormat.parse(req.queryParams("date"));
-                            if (d.getYear() == holiday.getYear() &&
-                                    d.getMonth() == holiday.getMonth() &&
-                                    d.getDate() == holiday.getDate()) {
-                                isHoliday = true;
-                            }
-                        }
-                    }
+                    SimpleDateFormat isoFormat = new SimpleDateFormat("yyyy-MM-dd");
 
                     if (req.queryParams("date") != null) {
                         Calendar calendar = Calendar.getInstance();
@@ -86,6 +76,19 @@ public class Prices {
         after((req, res) -> {
             res.type("application/json");
         });
+    }
+
+    private static boolean isHoliday(String date, List<Date> holidays) throws ParseException {
+        if (date == null) return false;
+        Date d = new SimpleDateFormat("yyyy-MM-dd").parse(date);
+        for (Date holiday : holidays) {
+            if (d.getYear() == holiday.getYear()
+                    && d.getMonth() == holiday.getMonth()
+                    && d.getDate() == holiday.getDate()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static int fetchBaseCost(Connection connection, String type) throws SQLException {
