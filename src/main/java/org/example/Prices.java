@@ -24,6 +24,7 @@ public class Prices {
     }
 
     public static void createApp(Connection connection, int port) throws SQLException {
+        LiftPassRepository repository = new LiftPassRepository(connection);
         port(port);
 
         put("/prices", (req, res) -> {
@@ -60,19 +61,13 @@ public class Prices {
 
                     DateFormat isoFormat = new SimpleDateFormat("yyyy-MM-dd");
 
-                    try (PreparedStatement holidayStmt = connection.prepareStatement(
-                            "SELECT * FROM holidays")) {
-                        try (ResultSet holidays = holidayStmt.executeQuery()) {
-                            while (holidays.next()) {
-                                Date holiday = holidays.getDate("holiday");
-                                if (req.queryParams("date") != null) {
-                                    Date d = isoFormat.parse(req.queryParams("date"));
-                                    if (d.getYear() == holiday.getYear() &&
-                                            d.getMonth() == holiday.getMonth() &&
-                                            d.getDate() == holiday.getDate()) {
-                                        isHoliday = true;
-                                    }
-                                }
+                    for (Date holiday : repository.getHolidays()) {
+                        if (req.queryParams("date") != null) {
+                            Date d = isoFormat.parse(req.queryParams("date"));
+                            if (d.getYear() == holiday.getYear() &&
+                                    d.getMonth() == holiday.getMonth() &&
+                                    d.getDate() == holiday.getDate()) {
+                                isHoliday = true;
                             }
                         }
                     }
