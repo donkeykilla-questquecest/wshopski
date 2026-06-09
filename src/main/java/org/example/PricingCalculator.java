@@ -12,11 +12,7 @@ class PricingCalculator {
     }
 
     static double ageFactor(Integer age) {
-        if (age == null)  return 1.00;
-        if (age < 6)      return 0.00;
-        if (age < 15)     return 0.70;
-        if (age > 64)     return 0.75;
-        return 1.00;
+        return AgeCategory.from(age).factor;
     }
 
     static double nightFactor(PassType type) {
