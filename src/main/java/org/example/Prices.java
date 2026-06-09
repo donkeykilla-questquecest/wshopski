@@ -89,23 +89,13 @@ public class Prices {
                                 }
                             }
 
-                            // TODO apply reduction for others
-                            if (age != null && age < 15) {
-                                return "{ \"cost\": " + (int) Math.ceil(baseCost * .7) + "}";
-                            } else {
-                                if (age == null) {
-                                    double cost = baseCost * mondayF;
-                                    return "{ \"cost\": " + (int) Math.ceil(cost) + "}";
-                                } else {
-                                    if (age > 64) {
-                                        double cost = baseCost * .75 * mondayF;
-                                        return "{ \"cost\": " + (int) Math.ceil(cost) + "}";
-                                    } else {
-                                        double cost = baseCost * mondayF;
-                                        return "{ \"cost\": " + (int) Math.ceil(cost) + "}";
-                                    }
-                                }
-                            }
+                            double ageF;
+                            if (age != null && age < 15) ageF = 0.70;
+                            else if (age != null && age > 64) ageF = 0.75;
+                            else ageF = 1.00;
+
+                            if (age != null && age < 15) mondayF = 1.0; // child: no Monday reduction (current behaviour)
+                            return "{ \"cost\": " + (int) Math.ceil(baseCost * ageF * mondayF) + "}";
                         } else {
                             if (age != null && age >= 6) {
                                 if (age > 64) {
